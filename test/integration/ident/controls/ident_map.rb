@@ -3,10 +3,12 @@ control 'postgresql-ident-map' do
   desc 'This test ensures postgres configures ident access correctly'
 
   # Use su instead of sudo - we're already root in the container and su doesn't require PAM auth
-  describe command("su - shef -c \"psql -U sous_chef -d postgres -c 'SELECT 1;'\"") do
-    its('exit_status') { should eq 0 }
-    its('stderr') { should eq '' }
-    its('stdout') { should match(/1/) }
+  %w(shef postgres).each do |system_user|
+    describe command("su - #{system_user} -c \"psql -U sous_chef -d postgres -c 'SELECT 1;'\"") do
+      its('exit_status') { should eq 0 }
+      its('stderr') { should eq '' }
+      its('stdout') { should match(/1/) }
+    end
   end
 end
 
