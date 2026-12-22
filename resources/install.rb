@@ -98,6 +98,10 @@ property :apt_gpg_key_uri, String,
 property :initdb_additional_options, String,
           description: 'Additional options to pass to the initdb command'
 
+property :data_directory, String,
+          regex: %r{\A/[a-zA-Z0-9_.%/-]+\z},
+          description: 'Default data directory for new Debian and Ubuntu clusters'
+
 property :initdb_locale, String,
           description: 'Locale to use for the initdb command'
 
@@ -264,7 +268,14 @@ action :install_client do
 end
 
 action :install_server do
-  do_server_package_action(:install)
+  # Debian creates the main cluster in the server package's post-install script.
+  if new_resource.data_directory
+    raise ArgumentError, 'data_directory requires Debian or Ubuntu' unless platform_family?('debian')
+
+    package 'postgresql-common'
+  else
+    do_server_package_action(:install)
+  end
 
   if platform_family?('debian')
     initdb_options = ''
@@ -275,10 +286,13 @@ action :install_server do
       source 'createcluster.conf.erb'
       cookbook 'postgresql'
       variables(
+        data_directory: new_resource.data_directory,
         initdb_options:
       )
     end
   end
+
+  do_server_package_action(:install) if new_resource.data_directory
 end
 
 action :remove do

@@ -32,14 +32,22 @@ This resource manages the postgresql.conf configuration file.
 
 ## Examples
 
-Setup the PostgreSQL configuration with a specific data directory:
+For a fresh Debian or Ubuntu cluster, set the directory at
+[installation](postgresql_install.md#custom-data-directory-on-debian-and-ubuntu).
+Changing `postgresql_config` alone does not initialise or migrate data.
+For an existing cluster, point the service at an already initialised data directory
+and declare the service before notifying it.
 
 > Note: If you have installed a specific version of PostgreSQL (different from the default version), you must specify that version in this resource too
 
 ```ruby
-postgresql_server_conf 'My PostgreSQL Config' do
+postgresql_service 'postgresql' do
+  action :nothing
+end
+
+postgresql_config 'My PostgreSQL Config' do
   version '15'
   data_directory '/data/postgresql/15/main'
-  notifies :reload, 'postgresql_service[postgresql]'
+  notifies :restart, 'postgresql_service[postgresql]'
 end
 ```

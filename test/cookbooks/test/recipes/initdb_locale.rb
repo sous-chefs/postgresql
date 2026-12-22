@@ -1,5 +1,6 @@
 postgresql_install 'postgresql' do
   version node['test']['pg_ver']
+  data_directory '/data/postgresql' if platform_family?('debian')
   initdb_locale node['platform_version'].to_i < 8 ? 'en_US.utf8' : 'C.UTF-8'
 
   action %i(install init_server)
