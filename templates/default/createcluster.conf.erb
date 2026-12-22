@@ -15,7 +15,11 @@
 #start_conf = 'auto'
 
 # Default data directory.
+<% if @data_directory -%>
+data_directory = '<%= @data_directory %>'
+<% else -%>
 #data_directory = '/var/lib/postgresql/%v/%c'
+<% end -%>
 
 # Default directory for transaction logs
 # Unset by default, i.e. transaction logs remain in the data directory.
