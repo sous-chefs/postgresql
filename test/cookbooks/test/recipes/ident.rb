@@ -39,6 +39,14 @@ postgresql_ident 'shef mapping' do
   notifies :reload, 'postgresql_service[postgresql]', :delayed
 end
 
+postgresql_ident 'postgres to sous_chef mapping' do
+  map_name 'testmap2'
+  system_username 'postgres'
+  database_username 'sous_chef'
+
+  notifies :reload, 'postgresql_service[postgresql]', :delayed
+end
+
 postgresql_ident 'shef remove mapping' do
   map_name 'testmap3'
   system_username 'shef_remove'

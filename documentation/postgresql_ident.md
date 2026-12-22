@@ -14,6 +14,11 @@ This resource generate `pg_ident.conf` configuration file to manage user mapping
 - `:update` - Update a mapping line inside of `pg_ident.conf`
 - `:delete` - Delete a mapping line inside of `pg_ident.conf`
 
+A mapping is identified by its map name, system username and database username.
+Use separate resources with the same `map_name` to grant multiple mappings.
+Deleting one mapping leaves the others intact. To change a username in a shared
+map, delete the old mapping and create the new one.
+
 ## Properties
 
 | Name                | Name? | Type   | Default | Description                                                              | Allowed Values |

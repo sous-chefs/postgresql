@@ -79,11 +79,15 @@ module PostgreSQL
           def add(entry)
             raise unless entry.is_a?(PgIdentFileEntry)
 
-            return false if entry?(entry.map_name)
+            return false if include?(entry)
 
             @entries.push(entry)
 
             sort!
+          end
+
+          def entry_for(mapping)
+            @entries.find { |entry| entry.same_mapping?(mapping) }
           end
 
           def entry(map_name)
@@ -103,7 +107,7 @@ module PostgreSQL
           def include?(entry)
             raise unless entry.is_a?(PgIdentFileEntry)
 
-            @entries.any? { |e| e.map_name.eql?(entry.map_name) }
+            !entry_for(entry).nil?
           end
 
           def read!(file = 'pg_ident.conf', sort: true)
@@ -123,18 +127,15 @@ module PostgreSQL
           def remove(entry)
             raise unless entry.is_a?(PgIdentFileEntry) || entry.is_a?(String)
 
-            remove_name = case entry
-                          when PgIdentFileEntry
-                            entry.map_name
-                          when String
-                            entry
-                          end
-
-            @entries.reject! { |e| e.map_name.eql?(remove_name) }
+            if entry.is_a?(String)
+              @entries.reject! { |e| e.map_name.eql?(entry) }
+            else
+              @entries.reject! { |e| e.same_mapping?(entry) }
+            end
           end
 
           def sort!
-            @entries.sort_by!(&:map_name)
+            @entries.sort_by! { |entry| [entry.map_name, entry.system_username, entry.database_username] }
           end
 
           def to_s(sort: true)
@@ -192,11 +193,15 @@ module PostgreSQL
             entry_string = ''
             ENTRY_FIELD_FORMAT.each do |field, ljust_count|
               field = respond_to?(field) ? send(field) : ''
-              field_string = field.to_s.ljust(ljust_count)
+              field_string = field.to_s.ljust([ljust_count, field.to_s.length + 1].max)
               entry_string.concat(field_string)
             end
 
             entry_string.strip
+          end
+
+          def same_mapping?(other)
+            map_name == other.map_name && system_username == other.system_username && database_username == other.database_username
           end
 
           def eql?(other)
