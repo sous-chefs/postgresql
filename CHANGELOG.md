@@ -8,6 +8,18 @@ This file is used to list changes made in the last 3 major versions of the postg
 
 * Preserve pre-computed SCRAM-SHA-256 role password verifiers
 
+## [13.1.0](https://github.com/sous-chefs/postgresql/compare/v13.0.5...v13.1.0) (2026-12-22)
+
+
+### Features
+
+* configure the initial PostgreSQL data directory on Debian and Ubuntu ([#844](https://github.com/sous-chefs/postgresql/issues/844)) ([e107fc2](https://github.com/sous-chefs/postgresql/commit/e107fc22cdad3c7775ff79cc4d6cf9e894075dd8))
+
+
+### Bug Fixes
+
+* support multiple user mappings per pg_ident map ([#842](https://github.com/sous-chefs/postgresql/issues/842)) ([3f0fbff](https://github.com/sous-chefs/postgresql/commit/3f0fbffa80ee897ff8e24184ec753a89604f9228))
+
 ## [13.0.5](https://github.com/sous-chefs/postgresql/compare/v13.0.4...v13.0.5) (2026-07-30)
 
 
