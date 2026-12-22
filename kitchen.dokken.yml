@@ -26,11 +26,17 @@ platforms:
     driver:
       image: dokken/centos-stream-9
       pid_one_command: /usr/lib/systemd/systemd
+      # Let DNF try the next mirror when CentOS downloads stay below 32 KiB/s.
+      intermediate_instructions:
+        - RUN sed -i -e '/^minrate=/d' -e '/^metalink=/a minrate=32768' /etc/yum.repos.d/centos.repo
 
   - name: centos-stream-10
     driver:
       image: dokken/centos-stream-10
       pid_one_command: /usr/lib/systemd/systemd
+      # Let DNF try the next mirror when CentOS downloads stay below 32 KiB/s.
+      intermediate_instructions:
+        - RUN sed -i -e '/^minrate=/d' -e '/^metalink=/a minrate=32768' /etc/yum.repos.d/centos.repo
 
   - name: debian-12
     driver:
