@@ -10,9 +10,16 @@ This resource manages PostgreSQL extensions for a given database
 
 ## Actions
 
-- `:create` - Creates an extension in a given database
+- `:create` - Installs an extension or reconciles the requested version and schema
+- `:update` - Changes an existing extension and fails if it is absent
 - `:drop` - Drops an extension from the database
 - `:delete` - Alias for `:drop`
+
+Specify a version with a supported upgrade path. Moving to another schema
+requires a relocatable extension and an existing target schema. Leave either
+setting unset to retain the current value. Hyphenated extension names work
+with `:drop` and `:delete`. Choose at most one of `cascade` and `restrict`
+when dropping an extension. A version on a drop action limits removal to that version.
 
 ## Properties
 

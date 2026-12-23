@@ -24,6 +24,7 @@ property :database, String,
           description: 'The name of a database to create'
 
 property :owner, [String, Integer],
+          coerce: proc(&:to_s),
           description: 'The role name of the user who will own the new database, or DEFAULT to use the default (namely, the user executing the command). To create a database owned by another role, you must be a direct or indirect member of that role, or be a superuser.'
 
 property :template, String,
@@ -58,11 +59,10 @@ property :tablespace, String,
           description: 'The name of the tablespace that will be associated with the new database'
 
 property :allow_connections, [true, false],
-          default: true,
           description: 'If false then no one can connect to this database'
 
 property :connection_limit, [Integer, String],
-          default: -1,
+          regex: /\A(?:-1|0|[1-9]\d*)\z/,
           coerce: proc(&:to_s),
           description: 'How many concurrent connections can be made to this database. -1 (the default) means no limit.'
 
@@ -77,13 +77,13 @@ load_current_value do |new_resource|
   database_data = pg_database(new_resource.database)
 
   database(database_data.fetch('datname', nil))
-  owner(database_data.fetch('datdba', nil))
+  owner(database_data.fetch('owner_name'))
   encoding(database_data.fetch('encoding', nil).to_i)
   lc_collate(database_data.fetch('datcollate', nil))
   lc_ctype(database_data.fetch('datctype', nil))
   icu_locale(database_data.fetch('daticulocale', nil))
   locale_provider(database_data.fetch('datlocprovider', nil))
-  tablespace(database_data.fetch('dattablespace', nil))
+  tablespace(database_data.fetch('tablespace_name'))
   allow_connections(database_data.fetch('datallowconn', nil))
   connection_limit(database_data.fetch('datconnlimit', nil))
   is_template(database_data.fetch('datistemplate', nil))
