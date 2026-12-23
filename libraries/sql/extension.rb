@@ -17,6 +17,7 @@
 
 require_relative '../_utils'
 require_relative '_connection'
+require_relative '_utils'
 
 module PostgreSQL
   module Cookbook
@@ -27,48 +28,40 @@ module PostgreSQL
         include PostgreSQL::Cookbook::Utils
         include PostgreSQL::Cookbook::SqlHelpers::Connection
 
+        include PostgreSQL::Cookbook::SqlHelpers::Utils
+
         def pg_extension(name)
-          sql = 'SELECT * FROM pg_extension WHERE extname=$1'
-
-          execute_sql_params(sql, [ name ], max_one_result: true).pop
-        end
-
-        def pg_extension?(new_resource)
-          sql = 'SELECT extversion FROM pg_extension WHERE extname=$1'
-          version = execute_sql_params(sql, [ new_resource.extension ], max_one_result: true)
-
-          return false if nil_or_empty?(version)
-
-          version = version.pop
-
-          if new_resource.version
-            return version.fetch('extversion').eql?(new_resource.version)
-          end
-
-          !version.empty?
+          sql = <<~SQL
+            SELECT e.extversion, n.nspname FROM pg_extension e
+            JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname=$1
+          SQL
+          execute_sql_params(sql, [ name ], max_one_result: true)&.first
         end
 
         def create_extension(new_resource)
-          sql = []
-
-          sql.push("CREATE EXTENSION \"#{new_resource.extension}\"")
-
-          sql.push("SCHEMA \"#{new_resource.schema}\"") if property_is_set?(:schema)
-          sql.push("VERSION \"#{new_resource.version}\"") if property_is_set?(:version)
-          sql.push("FROM \"#{new_resource.old_version}\"") if property_is_set?(:old_version)
+          sql = ["CREATE EXTENSION #{quoted_pg_name(new_resource.extension)}"]
+          sql.push("SCHEMA #{quoted_pg_name(new_resource.schema)}") if new_resource.schema
+          sql.push("VERSION #{pg_client.escape_literal(new_resource.version)}") if new_resource.version
+          sql.push("FROM #{pg_client.escape_literal(new_resource.old_version)}") if new_resource.old_version
           sql.push('CASCADE') if new_resource.cascade
+          execute_sql("#{sql.join(' ')};")
+        end
 
-          execute_sql("#{sql.join(' ').strip};")
+        def update_extension(new_resource)
+          execute_sql("ALTER EXTENSION #{quoted_pg_name(new_resource.extension)} UPDATE TO #{pg_client.escape_literal(new_resource.version)};")
+        end
+
+        def move_extension(new_resource)
+          execute_sql("ALTER EXTENSION #{quoted_pg_name(new_resource.extension)} SET SCHEMA #{quoted_pg_name(new_resource.schema)};")
         end
 
         def drop_extension(new_resource)
-          sql = []
+          raise ArgumentError, 'cascade and restrict are mutually exclusive' if new_resource.cascade && new_resource.restrict
 
-          sql.push("DROP EXTENSION #{new_resource.extension}")
+          sql = ["DROP EXTENSION #{quoted_pg_name(new_resource.extension)}"]
           sql.push('CASCADE') if new_resource.cascade
           sql.push('RESTRICT') if new_resource.restrict
-
-          execute_sql("#{sql.join(' ').strip};")
+          execute_sql("#{sql.join(' ')};")
         end
       end
     end

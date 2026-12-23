@@ -40,3 +40,23 @@ end
 postgresql_extension 'uuid-ossp' do
   dbname 'test_1'
 end
+
+postgresql_database 'Case "Database"' do
+  connection_limit 7
+  owner 'postgres'
+  tablespace 'pg_default'
+  action %i(create update)
+end
+
+postgresql_database 'disable connections' do
+  database 'Case "Database"'
+  allow_connections false
+  action :update
+end
+
+postgresql_extension 'check uuid schema' do
+  extension 'uuid-ossp'
+  dbname 'test_1'
+  schema 'public'
+  action :update
+end

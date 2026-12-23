@@ -41,11 +41,11 @@ property :restrict, [true, false],
 include PostgreSQL::Cookbook::SqlHelpers::Extension
 
 load_current_value do |new_resource|
-  current_value_does_not_exist! unless pg_extension?(new_resource)
-
   extension_data = pg_extension(new_resource.extension)
+  current_value_does_not_exist! unless extension_data
 
-  version(extension_data.fetch('extversion', nil))
+  version(extension_data.fetch('extversion'))
+  schema(extension_data.fetch('nspname'))
 end
 
 action_class do
@@ -53,11 +53,25 @@ action_class do
 end
 
 action :create do
-  converge_if_changed { create_extension(new_resource) }
+  if current_resource
+    converge_if_changed(:version) { update_extension(new_resource) }
+    converge_if_changed(:schema) { move_extension(new_resource) }
+  else
+    converge_by("Create extension #{new_resource.extension}") { create_extension(new_resource) }
+  end
+end
+
+action :update do
+  raise Chef::Exceptions::CurrentValueDoesNotExist, "Missing extension #{new_resource.extension}" unless current_resource
+
+  converge_if_changed(:version) { update_extension(new_resource) }
+  converge_if_changed(:schema) { move_extension(new_resource) }
 end
 
 action :drop do
-  converge_by("Drop extension #{new_resource.extension}") { drop_extension(new_resource) } if pg_extension?(new_resource)
+  if current_resource && (!new_resource.version || new_resource.version == current_resource.version)
+    converge_by("Drop extension #{new_resource.extension}") { drop_extension(new_resource) }
+  end
 end
 
 action :delete do

@@ -30,91 +30,67 @@ module PostgreSQL
         include Utils
 
         def pg_database(name)
-          sql = 'SELECT * from pg_database WHERE datname=$1'
-          params = [ name ]
-          database = execute_sql_params(sql, params, max_one_result: true)
+          sql = <<~SQL
+            SELECT d.*, pg_get_userbyid(d.datdba) AS owner_name, t.spcname AS tablespace_name
+            FROM pg_database d JOIN pg_tablespace t ON t.oid = d.dattablespace
+            WHERE d.datname=$1
+          SQL
+          database = execute_sql_params(sql, [ name ], max_one_result: true)&.first
+          return unless database
 
-          return if database.to_a.empty?
-
-          database = database.to_a.pop
-          map_pg_values!(database)
-
-          database
+          database.merge(map_pg_values!(database.slice('datallowconn', 'datistemplate')))
         end
 
         def pg_database?(name)
-          !nil_or_empty?(pg_database(name))
+          !pg_database(name).nil?
         end
 
-        def database_sql(new_resource)
-          sql = []
-          sql.push("DATABASE \"#{new_resource.database}\"")
-
-          properties = case new_resource.action.pop
-                       when :create
-                         %i(
-                           owner
-                           template
-                           encoding
-                           strategy
-                           locale
-                           lc_collate
-                           lc_ctype
-                           icu_locale
-                           locale_provider
-                           collation_version
-                           tablespace
-                           allow_connections
-                           connection_limit
-                           is_template
-                         )
-                       when :update
-                         %i(
-                           allow_connections
-                           connection_limit
-                           is_template
-                         )
-                       end
-
-          if properties&.any? { |p| property_is_set?(p) }
-            sql.push('WITH')
-
-            properties.each do |p|
-              next if nil_or_empty?(new_resource.send(p))
-
-              property_string = if %i(allow_connections connection_limit is_template).include?(p) || p.is_a?(Integer)
-                                  "#{p.to_s.upcase}=#{new_resource.send(p)}"
-                                else
-                                  "#{p.to_s.upcase}=\"#{new_resource.send(p)}\""
-                                end
-
-              sql.push(property_string)
-            end
+        def database_option(key, value)
+          case key
+          when :connection_limit
+            "CONNECTION LIMIT #{Integer(value, 10)}"
+          when :allow_connections, :is_template
+            "#{key.to_s.upcase} #{value}"
+          when :owner, :template, :tablespace
+            "#{key.to_s.upcase} #{value == 'DEFAULT' ? 'DEFAULT' : quoted_pg_name(value)}"
+          else
+            literal = value.is_a?(Integer) || value == 'DEFAULT' ? value : pg_client.escape_literal(value)
+            "#{key.to_s.upcase} #{literal}"
           end
+        end
 
-          "#{sql.join(' ').strip};"
+        def database_sql(resource, keys)
+          options = keys.filter_map do |key|
+            next unless resource.property_is_set?(key)
+            database_option(key, resource.public_send(key))
+          end
+          statement = "DATABASE #{quoted_pg_name(resource.database)}"
+          statement << " WITH #{options.join(' ')}" unless options.empty?
+          "#{statement};"
         end
 
         def create_database(new_resource)
-          execute_sql("CREATE #{database_sql(new_resource)}")
+          keys = %i(owner template encoding strategy locale lc_collate lc_ctype icu_locale
+                    locale_provider collation_version tablespace allow_connections connection_limit is_template)
+          execute_sql("CREATE #{database_sql(new_resource, keys)}")
         end
 
         def update_database(new_resource)
-          execute_sql("ALTER #{database_sql(new_resource)}")
+          execute_sql("ALTER #{database_sql(new_resource, %i(allow_connections connection_limit is_template))}")
         end
 
         def update_database_owner(new_resource)
-          execute_sql("ALTER DATABASE #{new_resource.database} OWNER TO #{new_resource.owner}")
+          execute_sql("ALTER DATABASE #{quoted_pg_name(new_resource.database)} OWNER TO #{quoted_pg_name(new_resource.owner)};")
         end
 
         def update_database_tablespace(new_resource)
-          execute_sql("ALTER DATABASE #{new_resource.database} SET TABLESPACE #{new_resource.tablespace}")
+          execute_sql("ALTER DATABASE #{quoted_pg_name(new_resource.database)} SET TABLESPACE #{quoted_pg_name(new_resource.tablespace)};")
         end
 
         def drop_database(new_resource)
-          sql = "DROP #{database_sql(new_resource)}"
-          sql.concat(' WITH FORCE') if new_resource.force
-          execute_sql(sql)
+          sql = "DROP DATABASE #{quoted_pg_name(new_resource.database)}"
+          sql << ' WITH (FORCE)' if new_resource.force
+          execute_sql("#{sql};")
         end
       end
     end

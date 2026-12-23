@@ -25,6 +25,10 @@ module PostgreSQL
 
         include PostgreSQL::Cookbook::Utils
 
+        def quoted_pg_name(name)
+          %("#{name.to_s.gsub('"', '""')}")
+        end
+
         def config_string_to_hash(string)
           return {} if nil_or_empty?(string)
 
