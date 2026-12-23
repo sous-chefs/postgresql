@@ -8,6 +8,13 @@ This file is used to list changes made in the last 3 major versions of the postg
 
 * Preserve pre-computed SCRAM-SHA-256 role password verifiers
 
+## [13.2.0](https://github.com/sous-chefs/postgresql/compare/v13.1.0...v13.2.0) (2026-12-23)
+
+
+### Features
+
+* reconcile PostgreSQL database and extension changes ([#845](https://github.com/sous-chefs/postgresql/issues/845)) ([c7fdbfe](https://github.com/sous-chefs/postgresql/commit/c7fdbfe40eff51e945e3f3a13d2ee4949fb5c65c))
+
 ## [13.1.0](https://github.com/sous-chefs/postgresql/compare/v13.0.5...v13.1.0) (2026-12-22)
 
 
